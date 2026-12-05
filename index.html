@@ -1,6 +1,9 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Chkobba</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='1.5' width='42' height='61' rx='4' fill='%23fff' stroke='%23000' stroke-width='2.5'/%3E%3Cpath fill='%23e00' d='M22.40 8.20Q23.23 11.97 27.00 12.80Q23.23 13.63 22.40 17.40Q21.57 13.63 17.80 12.80Q21.57 11.97 22.40 8.20ZM41.60 8.20Q42.43 11.97 46.20 12.80Q42.43 13.63 41.60 17.40Q40.77 13.63 37.00 12.80Q40.77 11.97 41.60 8.20ZM32.00 17.80Q32.83 21.57 36.60 22.40Q32.83 23.23 32.00 27.00Q31.17 23.23 27.40 22.40Q31.17 21.57 32.00 17.80ZM22.40 27.40Q23.23 31.17 27.00 32.00Q23.23 32.83 22.40 36.60Q21.57 32.83 17.80 32.00Q21.57 31.17 22.40 27.40ZM41.60 27.40Q42.43 31.17 46.20 32.00Q42.43 32.83 41.60 36.60Q40.77 32.83 37.00 32.00Q40.77 31.17 41.60 27.40ZM22.40 46.60Q23.23 50.37 27.00 51.20Q23.23 52.03 22.40 55.80Q21.57 52.03 17.80 51.20Q21.57 50.37 22.40 46.60ZM41.60 46.60Q42.43 50.37 46.20 51.20Q42.43 52.03 41.60 55.80Q40.77 52.03 37.00 51.20Q40.77 50.37 41.60 46.60Z'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='11' y='1.5' width='42' height='61' rx='4' fill='%23fff' stroke='%23000' stroke-width='2.5'/%3E%3Cpath fill='%23e00' d='M22.40 8.20Q23.23 11.97 27.00 12.80Q23.23 13.63 22.40 17.40Q21.57 13.63 17.80 12.80Q21.57 11.97 22.40 8.20ZM41.60 8.20Q42.43 11.97 46.20 12.80Q42.43 13.63 41.60 17.40Q40.77 13.63 37.00 12.80Q40.77 11.97 41.60 8.20ZM32.00 17.80Q32.83 21.57 36.60 22.40Q32.83 23.23 32.00 27.00Q31.17 23.23 27.40 22.40Q31.17 21.57 32.00 17.80ZM22.40 27.40Q23.23 31.17 27.00 32.00Q23.23 32.83 22.40 36.60Q21.57 32.83 17.80 32.00Q21.57 31.17 22.40 27.40ZM41.60 27.40Q42.43 31.17 46.20 32.00Q42.43 32.83 41.60 36.60Q40.77 32.83 37.00 32.00Q40.77 31.17 41.60 27.40ZM22.40 46.60Q23.23 50.37 27.00 51.20Q23.23 52.03 22.40 55.80Q21.57 52.03 17.80 51.20Q21.57 50.37 22.40 46.60ZM41.60 46.60Q42.43 50.37 46.20 51.20Q42.43 52.03 41.60 55.80Q40.77 52.03 37.00 51.20Q40.77 50.37 41.60 46.60Z'/%3E%3C/svg%3E">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Reem+Kufi:wght@500;700&display=swap">
 <style>
 /* Layout: one column. Home -> setup -> lobby -> table. The green felt is the only saturated surface; everything else stays quiet. */
@@ -289,7 +292,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let nick=store.get('chk.nick')||'';
 let lvl=+store.get('chk.lvl')||2,target=+store.get('chk.target')||11;
-let db=null,user=null,pid=null,canWrite=null,ready=false,unsub=null,ref=null,writeQ=Promise.resolve();
+let ready=false,peer=null,conn=null,isHost=false,joinT=null;
 let S=null,MY=0,ui={screen:'home',sel:null,confirm:false,err:'',busy:false};
 let botT=null,seeded=false,lastKey=null,prevTable=new Set();
 const app=$('#app');
@@ -356,8 +359,7 @@ function renderHome(){
 function updateOnline(){
   let msg='',ok=false;
   if(!ready)msg='Nlawej 3al connexion...';
-  else if(!db)msg='Online mouch metwafer fi had el 3ard. Fta7 el page men Claude, wella el3ab m3a el bot.';
-  else if(canWrite===false)msg='El online yetlob access "Contributor" 3al page (menu Share). Hsabek mouch 3andou el 7a9 yekteb.';
+  else if(typeof Peer==='undefined')msg='El online yetlob internet (PeerJS ma t7allech). A3ed 7ell el page, wella el3ab m3a el bot.';
   else ok=true;
   ui.onlineOk=ok;
   const sub=$('#tileOnlineSub');
@@ -395,7 +397,7 @@ function renderOnline(){
       <button class="btn pri" id="bJoin" type="button" data-act="join">Odkhol</button></section>
   </div>
   <div class="err" id="err" role="alert">${esc(ui.err||'')}</div>
-  <p class="mute" style="font-size:.88rem">Online t3aml 3al thi9a: el kartat mte3 el khasm mkhazna fi nafs el room, ma3neha mouch masrouka 100%.</p>`;
+  <p class="mute" style="font-size:.88rem">El connexion direct bin el zouz navigateurs (PeerJS). El zouz lazem tkounou fat7in el page fi nafs el wa9t. Ken ma t3addetch, jarrbou b wifi okhra.</p>`;
   $('#code').addEventListener('keydown',e=>{if(e.key==='Enter')acts.join()});
   updateOnline();
 }
@@ -525,95 +527,174 @@ function render(){
 }
 function go(to){ui.screen=to;ui.err='';ui.sel=null;ui.confirm=false;render();window.scrollTo(0,0)}
 
-/* ---------- state + sync ---------- */
+/* ---------- state + sync (peer-to-peer via PeerJS) ---------- */
+/* The host's page is the referee: it holds the game state and sends it whole after each change.
+   The guest sends only its name and its actions; the host applies the valid ones. */
+const PREFIX='chkobba-tn-';
 function commit(ns){
-  S=ns;render();
-  if(S.mode==='online'&&ref){
-    const snap=clone(ns),r=ref;
-    writeQ=writeQ.then(()=>r.set(snap)).catch(()=>{toast('Ma najamnech nab3ath el 7araka. A3ed jarreb.')});
-  }
+  S=ns;
+  if(S.mode==='online'&&ui.screen==='lobby'&&S.status!=='lobby'){ui.screen='game';ui.err='';seeded=false;window.scrollTo(0,0)}
+  render();
+  if(S.mode==='online'&&isHost)sendState();
+}
+function sendState(){
+  if(conn&&conn.open&&S){try{conn.send({t:'st',st:S})}catch(e){}}
+}
+function sendAct(a){
+  if(conn&&conn.open){try{conn.send({t:'act',a})}catch(e){toast('Ma najamnech nab3ath el 7araka.')}}
+  else toast('Mouch mconnecti m3a sa7bek.');
+}
+function stopOnline(){
+  clearTimeout(joinT);joinT=null;
+  const c=conn,p=peer;conn=null;peer=null;
+  if(c){try{c.close()}catch(e){}}
+  if(p){try{p.destroy()}catch(e){}}
+  isHost=false;
 }
 function leaveToHome(){
   clearTimeout(botT);botT=null;
-  if(unsub){try{unsub()}catch(e){}unsub=null}
-  ref=null;S=null;MY=0;seeded=false;lastKey=null;prevTable=new Set();
+  stopOnline();
+  S=null;MY=0;seeded=false;lastKey=null;prevTable=new Set();
   go('home');
 }
 function myTurn(){return S&&S.status==='playing'&&S.g.turn===MY}
+function validMove(st,p,card,take){
+  if(!st||st.status!=='playing'||st.g.turn!==p)return false;
+  if(typeof card!=='string'||!Array.isArray(take))return false;
+  if(!st.g.hands[p].includes(card))return false;
+  const o=options(st.g.table,card);
+  if(o.length)return o.some(x=>sameSet(x,take));
+  return take.length===0;
+}
 function doPlay(card,take){
-  if(!myTurn()||!S.g.hands[MY].includes(card))return;
-  const o=options(S.g.table,card);
-  if(o.length&&!o.some(x=>sameSet(x,take)))return;
-  if(!o.length&&take.length)return;
+  if(!validMove(S,MY,card,take))return;
   ui.sel=null;
+  if(S.mode==='online'&&!isHost){
+    sendAct({k:'mv',c:card,t:take});
+    S=applyMove(S,MY,card,take);render(); // optimistic; the host's state replaces it
+    return;
+  }
   commit(applyMove(S,MY,card,take));
 }
 function genCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<5;i++)c+=A[rnd(A.length)];return c}
 function fail(m){ui.busy=false;ui.err=m;const e=$('#err');if(e)e.textContent=m;updateOnline()}
+const cleanName=(n,d)=>String(n||'').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯]/g,'').trim().slice(0,16)||d;
+function peerErrMsg(t){
+  if(t==='peer-unavailable')return 'Code ghalet, wella sa7bek sakker el room.';
+  if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')return 'Ma najamnech nousel lel serveur. Thabbet fel internet w a3ed jarreb.';
+  if(t==='browser-incompatible'||t==='webrtc')return 'El navigateur hedha ma ysupportich el online. Jarreb Chrome wella Safari.';
+  return 'Mochkla fel connexion ('+t+'). A3ed jarreb.';
+}
+function peerOk(){
+  if(typeof Peer==='undefined'){fail('El online yetlob internet (PeerJS ma t7allech). A3ed 7ell el page.');return false}
+  return true;
+}
 
-function subscribe(code){
-  if(unsub){try{unsub()}catch(e){}unsub=null}
-  ref=db.doc('rooms/'+code);
-  const t=setTimeout(()=>{if(ui.screen==='lobby'||ui.screen==='game')toast('Mazel ma wsolnech lel room. Ta3ref el connexion.')},10000);
-  unsub=ref.onSnapshot(snap=>{
-    clearTimeout(t);
-    if(!snap.exists){
-      if(ui.screen==='lobby'||ui.screen==='game'){leaveToHome();toast('El room tfasskhet.')}
-      return;
+function setupConn(c,host){
+  conn=c;
+  c.on('open',()=>{
+    if(conn!==c)return;
+    if(!host){c.send({t:'hi',name:cleanName(nick,'Sa7bek')})}
+    else if(S&&S.status!=='lobby')sendState();
+  });
+  c.on('data',msg=>{
+    if(conn!==c||!msg||typeof msg!=='object')return;
+    if(host){
+      if(msg.t==='hi'){
+        if(!S)return;
+        const ns=clone(S);
+        if(ns.status==='lobby'){ns.pl[1]={name:cleanName(msg.name,'Sa7bek')};ns.rev++;commit(ns);toast(ns.pl[1].name+' dkhal lel room')}
+        else sendState();
+      }else if(msg.t==='act'&&msg.a&&typeof msg.a==='object')hostAct(msg.a);
+    }else if(msg.t==='st'&&msg.st&&typeof msg.st==='object'){
+      clearTimeout(joinT);joinT=null;
+      MY=1;S=clone(msg.st);ui.busy=false;
+      const to=S.status==='lobby'?'lobby':'game';
+      if(to==='game'&&ui.screen!=='game')seeded=false;
+      if(ui.screen!==to){ui.screen=to;ui.err='';ui.confirm=false;window.scrollTo(0,0)}
+      render();
     }
-    const d=clone(snap.data());
-    if(S&&S.code===code&&S.rev>d.rev)return;
-    const seat=d.pl&&d.pl[0]&&d.pl[0].id===pid?0:d.pl&&d.pl[1]&&d.pl[1].id===pid?1:-1;
-    if(seat<0){leaveToHome();toast('El room mamlouya.');return}
-    MY=seat;S=d;ui.busy=false;
-    const to=S.status==='lobby'?'lobby':'game';
-    if(to==='game'&&ui.screen!=='game')seeded=false;
-    ui.screen=to;
-    render();
-  },()=>{toast('Ma najamnech nel9a el room.')});
+  });
+  c.on('close',()=>{
+    if(conn!==c)return;
+    conn=null;
+    if(host){
+      if(!S)return;
+      const ns=clone(S);
+      if(ns.status==='lobby'){ns.pl[1]=null;ns.rev++;S=ns;render();toast('Sa7bek khrej mel room')}
+      else if(ns.status!=='over'&&ns.status!=='left'){ns.status='left';ns.rev++;S=ns;render()}
+    }else{
+      if(!S){stopOnline();fail('El room mamlouya wella el connexion t9os3et.');return}
+      if(S.status!=='over'&&S.status!=='left'){S=clone(S);S.status='left';render()}
+    }
+  });
+  c.on('error',()=>toast('Mochkla fel connexion m3a sa7bek.'));
 }
-async function createRoom(){
-  ui.busy=true;ui.err='';updateOnline();
-  const nm=(nick||'Host').slice(0,16);
-  try{
-    for(let i=0;i<6;i++){
-      const code=genCode(),r=db.doc('rooms/'+code),snap=await r.get();
-      if(snap.exists)continue;
-      const s={rev:1,mode:'online',code,status:'lobby',target:11,pl:{0:{id:pid,name:nm},1:null},sc:[0,0],g:null,rs:null,win:-1};
-      await r.set(s);
-      S=s;MY=0;seeded=false;subscribe(code);ui.busy=false;go('lobby');return;
-    }
-    fail('Ma najamnech nsna3 room. A3ed jarreb.');
-  }catch(e){fail('Ma najamnech nsna3 room. Lazem tkoun 3andek access "Contributor" 3al page.')}
+function hostAct(a){
+  if(!S)return;
+  if(a.k==='mv'){if(validMove(S,1,a.c,a.t))commit(applyMove(S,1,a.c,a.t));else sendState()}
+  else if(a.k==='next'){if(S.status==='roundEnd'){seeded=false;commit(nextRound(S))}}
+  else if(a.k==='rematch'){if(S.status==='over'){seeded=false;commit(startGame(S))}}
+  else if(a.k==='bye'){
+    const ns=clone(S);
+    if(ns.status==='lobby')ns.pl[1]=null;else if(ns.status!=='over')ns.status='left';
+    ns.rev++;commit(ns);
+  }
 }
-async function joinRoom(code){
+function createRoom(tries){
+  if(!peerOk())return;
+  tries=tries||0;
+  stopOnline();
   ui.busy=true;ui.err='';updateOnline();
-  const nm=(nick||'Sa7bek').slice(0,16);
-  try{
-    const r=db.doc('rooms/'+code);
-    let snap=await r.get();
-    if(!snap.exists){fail('Code ghalet wella el room tfasskhet.');return}
-    let d=snap.data();
-    const seat=d.pl&&d.pl[0]&&d.pl[0].id===pid?0:d.pl&&d.pl[1]&&d.pl[1].id===pid?1:-1;
-    if(seat<0){
-      if(d.status!=='lobby'||(d.pl&&d.pl[1])){fail('El room mamlouya.');return}
-      let ok=false;
-      for(let i=0;i<5&&!ok;i++){const l=await r.acquire({holder:pid,ttlMs:4000});if(l.acquired)ok=true;else await sleep(700)}
-      if(!ok){fail('El room machghoula, a3ed ba3d chwaya.');return}
-      snap=await r.get();
-      if(!snap.exists){fail('El room tfasskhet.');return}
-      d=snap.data();
-      if(d.status!=='lobby'||(d.pl&&d.pl[1])){fail('El room mamlouya.');return}
-      await r.update({pl:{1:{id:pid,name:nm}},rev:(d.rev||0)+1});
-    }
-    subscribe(code);
-  }catch(e){fail('Ma najamnech nodkhlou lel room. Lazem tkoun 3andek access "Contributor" 3al page.')}
+  const code=genCode(),nm=cleanName(nick,'Host');
+  const p=new Peer(PREFIX+code);peer=p;isHost=true;
+  p.on('open',()=>{
+    if(peer!==p)return;
+    if(S&&S.code===code)return; // reconnect to the signaling server, keep the room
+    MY=0;seeded=false;
+    S={rev:1,mode:'online',code,status:'lobby',target:11,pl:{0:{name:nm},1:null},sc:[0,0],g:null,rs:null,win:-1};
+    ui.busy=false;go('lobby');
+  });
+  p.on('connection',c=>{
+    if(peer!==p)return;
+    if(conn&&conn.open){c.on('open',()=>{try{c.close()}catch(e){}});return}
+    if(S&&S.status!=='lobby'&&S.status!=='left'){c.on('open',()=>{try{c.close()}catch(e){}});return}
+    setupConn(c,true);
+  });
+  p.on('disconnected',()=>{if(peer===p&&!p.destroyed){try{p.reconnect()}catch(e){}}});
+  p.on('error',err=>{
+    if(peer!==p)return;
+    const t=err&&err.type;
+    if(t==='unavailable-id'&&tries<4){createRoom(tries+1);return}
+    if(!S){stopOnline();fail(peerErrMsg(t))}
+    else if(t!=='peer-unavailable')toast(peerErrMsg(t));
+  });
+}
+function joinRoom(code){
+  if(!peerOk())return;
+  stopOnline();
+  ui.busy=true;ui.err='';updateOnline();
+  isHost=false;
+  const p=new Peer();peer=p;
+  p.on('open',()=>{
+    if(peer!==p)return;
+    setupConn(p.connect(PREFIX+code,{reliable:true}),false);
+  });
+  p.on('error',err=>{
+    if(peer!==p)return;
+    if(!S){stopOnline();fail(peerErrMsg(err&&err.type))}
+  });
+  joinT=setTimeout(()=>{
+    joinT=null;
+    if(S||peer!==p)return;
+    stopOnline();fail('Ma najamnech nodkhlou. Thabbet fel code, w elli sa7bek mazel fat7 el room.');
+  },15000);
 }
 
 /* ---------- actions ---------- */
 const acts={
   go:t=>go(t.dataset.to),
-  home:()=>{if(S&&S.mode==='online'&&ref&&MY===0&&S.status==='over'){try{ref.delete()}catch(e){}}leaveToHome()},
+  home:()=>leaveToHome(),
   lvl:t=>{lvl=+t.dataset.v;store.set('chk.lvl',lvl);render()},
   tgt:t=>{target=+t.dataset.v;store.set('chk.target',target);render()},
   startBot:()=>{
@@ -621,7 +702,7 @@ const acts={
     MY=0;seeded=false;lastKey=null;prevTable=new Set();
     S=startGame(base);go('game');
   },
-  create:()=>{if(ui.onlineOk&&!ui.busy)createRoom()},
+  create:()=>{if(ui.onlineOk&&!ui.busy)createRoom(0)},
   join:()=>{
     if(!ui.onlineOk||ui.busy)return;
     const c=($('#code').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -647,21 +728,21 @@ const acts={
   },
   leave:()=>{
     if(S&&S.status==='lobby'){
-      if(S.mode==='online'&&ref){
-        if(MY===0){try{ref.delete()}catch(e){}}
-        else{const ns=clone(S);ns.pl[1]=null;ns.rev++;commit(ns)}
-      }
+      if(S.mode==='online'&&!isHost&&conn){sendAct({k:'bye'});setTimeout(leaveToHome,350);return}
       leaveToHome();return;
     }
     ui.confirm=true;render();
   },
   leaveNo:()=>{ui.confirm=false;render()},
   leaveYes:()=>{
-    if(S&&S.mode==='online'&&ref&&S.status!=='over'){const ns=clone(S);ns.status='left';ns.rev++;commit(ns)}
+    if(S&&S.mode==='online'&&conn&&S.status!=='over'&&S.status!=='left'){
+      if(isHost){const ns=clone(S);ns.status='left';ns.rev++;commit(ns)}else sendAct({k:'bye'});
+      setTimeout(leaveToHome,350);return;
+    }
     leaveToHome();
   },
-  next:()=>{if(S&&S.status==='roundEnd'){seeded=false;commit(nextRound(S))}},
-  rematch:()=>{if(S&&S.status==='over'){seeded=false;commit(startGame(S))}}
+  next:()=>{if(!S||S.status!=='roundEnd')return;if(S.mode==='online'&&!isHost){sendAct({k:'next'});toast('Nestennew el host...');return}seeded=false;commit(nextRound(S))},
+  rematch:()=>{if(!S||S.status!=='over')return;if(S.mode==='online'&&!isHost){sendAct({k:'rematch'});toast('Talab revanche tb3ath');return}seeded=false;commit(startGame(S))}
 };
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');
@@ -673,21 +754,11 @@ document.addEventListener('click',e=>{
 /* ---------- boot ---------- */
 renderHome();
 (async()=>{
-  try{
-    if(window.claude&&window.claude.use){
-      db=await window.claude.use('db');
-      user=await window.claude.use('user');
-    }
-  }catch(e){db=null}
-  try{
-    let id=user?await user.id():null;
-    if(!id){id=store.get('chk.tok');if(!id){id='t'+Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('chk.tok',id)}}
-    pid=id;
-    canWrite=user?await user.can('data.write'):null;
-  }catch(e){}
+  for(let i=0;i<50&&typeof Peer==='undefined';i++)await sleep(100);
   ready=true;
   if(ui.screen==='home'||ui.screen==='online')updateOnline();
 })();
 </script>
 
 </body></html>
+
