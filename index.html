@@ -578,7 +578,7 @@ function doPlay(card,take){
 }
 function genCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<5;i++)c+=A[rnd(A.length)];return c}
 function fail(m){ui.busy=false;ui.err=m;const e=$('#err');if(e)e.textContent=m;updateOnline()}
-const cleanName=(n,d)=>String(n||'').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯]/g,'').trim().slice(0,16)||d;
+const cleanName=(n,d)=>String(n||'').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g,'').trim().slice(0,16)||d;
 function peerErrMsg(t){
   if(t==='peer-unavailable')return 'Code ghalet, wella sa7bek sakker el room.';
   if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')return 'Ma najamnech nousel lel serveur. Thabbet fel internet w a3ed jarreb.';
@@ -761,4 +761,3 @@ renderHome();
 </script>
 
 </body></html>
-
